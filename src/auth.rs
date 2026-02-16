@@ -4,7 +4,10 @@ use serde::Deserialize;
 use std::sync::Arc;
 use tokio::sync::Mutex;
 
-const API_KEY: &str = "AIzaSyA17Uwy37irVEQSwz6PIyX3wnkHrDBeleA";
+/// Public Firebase Web API key for the MacroFactor project.
+/// This is not a secret — it is embedded in every copy of the app
+/// and only usable with Firebase's configured auth providers.
+const FIREBASE_WEB_API_KEY: &str = "AIzaSyA17Uwy37irVEQSwz6PIyX3wnkHrDBeleA";
 pub const PROJECT_ID: &str = "sbs-diet-app";
 
 #[derive(Debug, Deserialize)]
@@ -55,7 +58,7 @@ impl FirebaseAuth {
 
         let url = format!(
             "https://securetoken.googleapis.com/v1/token?key={}",
-            API_KEY
+            FIREBASE_WEB_API_KEY
         );
 
         let resp = self
