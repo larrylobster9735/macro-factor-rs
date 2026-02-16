@@ -24,6 +24,17 @@ impl MacroFactorClient {
         }
     }
 
+    /// Sign in with email and password.
+    pub async fn login(email: &str, password: &str) -> Result<Self> {
+        let auth = FirebaseAuth::sign_in_with_email(email, password).await?;
+        let firestore = FirestoreClient::new(auth.clone());
+        Ok(Self {
+            auth,
+            firestore,
+            user_id: None,
+        })
+    }
+
     pub async fn get_user_id(&mut self) -> Result<String> {
         if let Some(ref uid) = self.user_id {
             return Ok(uid.clone());

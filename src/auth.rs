@@ -30,6 +30,19 @@ pub struct FirebaseAuth {
     cached_token: Arc<Mutex<Option<CachedToken>>>,
 }
 
+#[derive(Debug, Deserialize)]
+struct SignInResponse {
+    #[serde(rename = "idToken")]
+    id_token: String,
+    #[serde(rename = "refreshToken")]
+    refresh_token: String,
+    #[serde(rename = "expiresIn")]
+    expires_in: String,
+    #[allow(dead_code)]
+    #[serde(rename = "localId")]
+    local_id: String,
+}
+
 impl FirebaseAuth {
     pub fn new(refresh_token: String) -> Self {
         Self {
@@ -37,6 +50,46 @@ impl FirebaseAuth {
             refresh_token: Arc::new(Mutex::new(refresh_token)),
             cached_token: Arc::new(Mutex::new(None)),
         }
+    }
+
+    /// Sign in with email and password, returning a FirebaseAuth with a fresh refresh token.
+    pub async fn sign_in_with_email(email: &str, password: &str) -> Result<Self> {
+        let client = Client::new();
+        let url = format!(
+            "https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key={}",
+            FIREBASE_WEB_API_KEY
+        );
+
+        let resp = client
+            .post(&url)
+            .header("X-Ios-Bundle-Identifier", "com.sbs.diet")
+            .json(&serde_json::json!({
+                "email": email,
+                "password": password,
+                "returnSecureToken": true
+            }))
+            .send()
+            .await?;
+
+        if !resp.status().is_success() {
+            let status = resp.status();
+            let body = resp.text().await.unwrap_or_default();
+            return Err(anyhow!("Sign-in failed: {} - {}", status, body));
+        }
+
+        let sign_in: SignInResponse = resp.json().await?;
+
+        let expires_in: i64 = sign_in.expires_in.parse().unwrap_or(3600);
+        let expires_at = chrono::Utc::now() + chrono::Duration::seconds(expires_in);
+
+        Ok(Self {
+            client,
+            refresh_token: Arc::new(Mutex::new(sign_in.refresh_token)),
+            cached_token: Arc::new(Mutex::new(Some(CachedToken {
+                id_token: sign_in.id_token,
+                expires_at,
+            }))),
+        })
     }
 
     pub async fn get_id_token(&self) -> Result<String> {
