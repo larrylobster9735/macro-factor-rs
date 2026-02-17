@@ -235,16 +235,28 @@ impl MacroFactorClient {
                         let parse_str =
                             |k: &str| obj.get(k).and_then(|v| v.as_str()).map(String::from);
 
+                        // MacroFactor stores per-serving-size values in c/p/e/f.
+                        // "g" = grams per serving size, "y" = user quantity in "u" units,
+                        // "w" = grams per 1 "u" unit. Multiplier = (y * w) / g.
+                        let serving_grams = parse_num("g").unwrap_or(100.0);
+                        let user_qty = parse_num("y").unwrap_or(1.0);
+                        let unit_weight = parse_num("w").unwrap_or(serving_grams);
+                        let multiplier = if serving_grams > 0.0 {
+                            (user_qty * unit_weight) / serving_grams
+                        } else {
+                            1.0
+                        };
+
                         entries.push(FoodEntry {
                             date,
                             entry_id: key.clone(),
                             name: parse_str("t"),
                             brand: parse_str("b"),
-                            calories: parse_num("c"),
-                            protein: parse_num("p"),
-                            carbs: parse_num("e"),
-                            fat: parse_num("f"),
-                            weight_grams: parse_num("w"),
+                            calories: parse_num("c").map(|v| v * multiplier),
+                            protein: parse_num("p").map(|v| v * multiplier),
+                            carbs: parse_num("e").map(|v| v * multiplier),
+                            fat: parse_num("f").map(|v| v * multiplier),
+                            weight_grams: Some(user_qty * unit_weight),
                             quantity: parse_num("q"),
                             serving_unit: parse_str("s"),
                             hour: parse_str("h"),
